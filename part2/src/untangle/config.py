@@ -1,19 +1,34 @@
 import os
 
-# part 2 runs the main model on the main dataset of part 1
-MODEL = "qwen4b"
+# part 2 runs the main model on the main dataset of part 1 and the gemma replication picks its model through this variable
+MODEL = os.environ.get("UNTANGLE_MODEL","qwen4b")
 DATASET = "objects"
+
+# the edit layer and the second choice of each model
+# qwen's come from part 1 and gemma's from its own layer sweep on validation (stage 1a, RULES section 12)
+# gemma's stay at -1 until the sweep has picked them so no later stage can run on a guessed layer
+LAYERS = {"qwen4b":(16,20),"gemma4e4b":(-1,-1)}
 
 # the edit sits in the residual stream entering this decoder layer and the second choice is kept for the layer pick
 # the cpu tests use a tiny model with fewer layers so they set their own layers through these variables
-LAYER = int(os.environ.get("UNTANGLE_LAYER","16"))
-ALT_LAYER = int(os.environ.get("UNTANGLE_ALT_LAYER","20"))
+LAYER = int(os.environ.get("UNTANGLE_LAYER",str(LAYERS[MODEL][0])))
+ALT_LAYER = int(os.environ.get("UNTANGLE_ALT_LAYER",str(LAYERS[MODEL][1])))
 # activations at this layer are compared with the means saved by part 1 for the first scenes
 CHECK_LAYER = int(os.environ.get("UNTANGLE_CHECK_LAYER","18"))
 CHECK_SCENES = 20
 
 # the ceiling rows give clean notes at one of these layers only to the untouched squares or to all squares
 CEILING_LAYERS = [LAYER,ALT_LAYER]
+
+# gemma 4 e4b has 42 decoder layers and its last 18 reuse the keys and values of layers 22 and 23
+# so an edit entering layer 24 or later cannot reach the question and the sweep stays below it
+# the sweep gives all 256 image tokens their clean notes at one of these layers on the validation scenes
+LAYER_SWEEP = [int(x) for x in os.environ.get("UNTANGLE_LAYER_SWEEP","4,8,12,16,20,22,23").split(",")]
+# the first layer that reuses keys and values: clean notes entering it must leave the answer exactly as cluttered
+KV_CHECK_LAYER = int(os.environ.get("UNTANGLE_KV_CHECK_LAYER","24"))
+# the layer rule fixed before the sweep: the edit layer is the latest sweep layer whose clean notes close at least
+# this share of the gap on validation and the second choice is the next sweep layer after it
+LAYER_SHARE = 0.9
 # the activations kept for the editors
 ACT_LAYERS = [LAYER,ALT_LAYER]
 
@@ -71,7 +86,8 @@ EVAL_ROWS = {
 # the epochs are the best validation epochs so the test trains each fold for exactly that long
 # the plain autoencoder switches off as many features as the partitioned one switches off clutter slots
 # the chosen layer is the edit layer 16 which the cpu tests replace with a layer of their tiny model
-FROZEN = {
+FROZEN_BY_MODEL = {}
+FROZEN_BY_MODEL["qwen4b"] = {
     "layer":LAYER,
     "partitioned":{"name":"part256_0.003","clutter":256,"l1":3e-3,"task":SAE_TASK,"epochs":41},
     "k":"all",
@@ -81,6 +97,9 @@ FROZEN = {
     "lin_b":{"rank":16,"strength":1e-1},
     "mlp":{"epochs":46},
 }
+# gemma's settings are chosen on its own validation scenes by the same rules (stages 2 and 3) and written here before its test
+FROZEN_BY_MODEL["gemma4e4b"] = None
+FROZEN = FROZEN_BY_MODEL[MODEL]
 # the test trains every editor again on each fold and the two gpus share these jobs so both take about as long
 CROSSFIT_JOBS = [(fold,family) for family in ["plain","partitioned","cheap"] for fold in range(FOLDS)]
 # the editors whose leak left and version information the mechanism tables read from the saved activations

@@ -44,15 +44,17 @@ def attribution(model,saes,inputs,positions,continuation):
         with grads,torch.enable_grad():
             logp = rows.answer_logprob(rows.answer_logits(model,inputs,continuation),continuation)[0]
             (logp*factor).backward()
-        g = {layer:grads.kept[layer].grad[0,positions].float()/factor for layer in saes}
+        # a model split over two gpus keeps each layer's notes on its own gpu so the positions follow them
+        g = {layer:grads.kept[layer].grad[0,positions.to(grads.kept[layer].device)].float()/factor for layer in saes}
         finite = all(bool(torch.isfinite(v).all()) for v in g.values())
         if finite:
             break
     gains = {}
     for layer,(sae,mean,scale) in saes.items():
-        h = grads.kept[layer][0,positions].detach().float()
+        h = grads.kept[layer][0,positions.to(grads.kept[layer].device)].detach().float()
         with torch.no_grad():
-            _,clutter,_ = sae.codes((h-mean)*scale)
+            sae.to(h.device)
+            _,clutter,_ = sae.codes((h-mean.to(h.device))*scale)
             # removing slot i moves every token by minus its activation times its direction over the scale
             gains[layer] = (-(clutter*(g[layer]@sae.decoder[:,sae.task:])).sum(0)/scale).cpu().numpy()
     return gains,float(logp),int(not finite)

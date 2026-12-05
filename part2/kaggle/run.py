@@ -9,6 +9,8 @@ from pathlib import Path
 from kaggle_secrets import UserSecretsClient
 
 # a probe runs one stage on two scenes and a full mode runs it on every scene
+# MODEL is qwen4b for the main study and gemma4e4b for the replication, which starts with layersweepprobe and layersweep
+MODEL = "qwen4b"
 MODE = "test"
 COMMIT = "7e10dccc59b4c1f787e3ad4ff5fdcf8e1c59ce39"
 REPO = "https://github.com/Mohidali2005/seeing-through-the-clutter.git"
@@ -22,6 +24,9 @@ ACTS = Path("/tmp/untangle_acts")
 # a results folder of an earlier run attached as a dataset makes this run continue from it
 RESUME = Path("/kaggle/input/untangle-partial/results")
 MODES = {
+    # gemma's layer sweep runs on validation scenes only and the first four scenes hold one of them
+    "layersweepprobe":{"scenes":"4","chunk":"1","stages":["layersweep"]},
+    "layersweep":{"scenes":"0","chunk":"20","stages":["layersweep"]},
     "ceilingprobe":{"scenes":"2","chunk":"1","stages":["ceiling"]},
     "ceiling":{"scenes":"0","chunk":"20","stages":["ceiling"]},
     # four scenes so the probe has training scenes and one validation scene
@@ -57,6 +62,7 @@ if RESUME.exists():
     shutil.copytree(RESUME,RESULTS,dirs_exist_ok=True)
     print(f"continuing from {RESUME}")
 (RESULTS/"environment.json").write_text(json.dumps({
+    "model":MODEL,
     "mode":MODE,
     "commit":COMMIT,
     "started":time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -69,5 +75,5 @@ mode = MODES[MODE]
 env = dict(os.environ,
     PYTHONPATH=f"{CODE/'src'}:{CODE/'scripts'}:{CODE/'part2'/'src'}",
     TANGLE_RESULTS=str(RESULTS),TANGLE_MODELS=str(MODELS),TANGLE_DATA=str(DATA),UNTANGLE_ACTS=str(ACTS),
-    TANGLE_SCENES=mode["scenes"],TANGLE_CHUNK=mode["chunk"],HF_TOKEN=hf_token)
-subprocess.run([sys.executable,"-m","untangle.run_all","--stages",*mode["stages"]],env=env,check=True)
+    TANGLE_SCENES=mode["scenes"],TANGLE_CHUNK=mode["chunk"],HF_TOKEN=hf_token,UNTANGLE_MODEL=MODEL)
+subprocess.run([sys.executable,"-m","untangle.run_all","--model",MODEL,"--stages",*mode["stages"]],env=env,check=True)

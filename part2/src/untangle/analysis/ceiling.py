@@ -1,4 +1,5 @@
 import argparse
+import re
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +11,7 @@ from tangle.analysis.common import load_swap
 from tangle.analysis.common import mcnemar
 from tangle.analysis.common import scene_resamples
 from untangle import config
+from untangle.ceiling import pick_layers
 from untangle.paths import ANALYSIS
 
 parser = argparse.ArgumentParser(description="ceiling of a one layer edit with scene bootstrap ranges and gate g1")
@@ -17,9 +19,11 @@ parser.add_argument("results",type=Path,help="the results folder of a downloaded
 parser.add_argument("--model",default=config.MODEL)
 parser.add_argument("--dataset",default=config.DATASET)
 parser.add_argument("--layer",type=int,default=config.LAYER,help="the edit layer whose all squares row decides gate g1")
+parser.add_argument("--sweep",action="store_true",help="read gemma's layer sweep and apply the layer rule instead of gate g1")
 args = parser.parse_args()
 
-table = load_swap(args.results/"ceiling"/args.model/args.dataset)
+folder = args.results/"ceiling"/args.model/args.dataset/("sweep" if args.sweep else "")
+table = load_swap(folder)
 key = ["scene_id","image_id","version","split"]
 correct = table.pivot_table(index=key,columns="condition",values="exact_match",aggfunc="first").reset_index()
 logprob = table.pivot_table(index=key,columns="condition",values="logprob",aggfunc="first").reset_index()
@@ -66,8 +70,30 @@ for group_name,group in groups:
                 gate = {"diff":diff,"lp":lp}
         lines.append("")
 
-head = ["## Gate G1 (fixed in RULES.md before any data)",""]
-if gate is None:
+if args.sweep:
+    # the rule reads the pooled share of D - A of each sweep layer's all squares row on the validation scenes
+    shares = {}
+    for r in rows:
+        found = re.match(r"^cut(\d+)_all$",r["run"])
+        if r["group"]=="validation" and r["version"]=="pooled" and found and int(found.group(1)) in config.LAYER_SWEEP:
+            shares[int(found.group(1))] = r["share"]
+    layers = sorted(shares)
+    layer,alt,reached = pick_layers(shares,layers,config.LAYER_SHARE)
+    head = ["## Layer rule (fixed in RULES.md section 12 before the sweep)","",
+            "| layer | share of D − A % |","|---|---|"]+[f"| {l} | {100*shares[l]:.1f} |" for l in layers]+["",
+            f"Edit layer **{layer}**, second choice **{alt}** "+
+            (f"(the latest layer at or above {100*config.LAYER_SHARE:.0f}%)." if reached else f"(no layer reached {100*config.LAYER_SHARE:.0f}%, so the largest share)."),
+            f"Write `\"{args.model}\":({layer},{alt})` into `LAYERS` in `src/untangle/config.py` before any later stage.",""]
+    verdict = f"layers {layer} and {alt}"
+    lines = lines[:4]+head+lines[4:]
+    name = f"ceiling_sweep_{args.model}_{args.dataset}"
+else:
+    head = ["## Gate G1 (fixed in RULES.md before any data)",""]
+    name = f"ceiling_{args.model}_{args.dataset}"
+if args.sweep:
+    # the sweep has no gate: gate g1 is read from the full ceiling at the chosen layer
+    pass
+elif gate is None:
     head += [f"No `{gate_row}` row on validation scenes, so the gate cannot be read from this run.",""]
     verdict = "not read"
 else:
@@ -75,10 +101,11 @@ else:
     verdict = "pass" if passed else "fail"
     head += [f"`{gate_row}` against A on the validation scenes: accuracy {fmt(*gate['diff'])} points (point estimate must be above 0), "
              f"log p {fmt(*gate['lp'],scale=1,digits=2)} nats (range must be above 0) -> **{verdict}**",""]
-lines = lines[:4]+head+lines[4:]
+if not args.sweep:
+    lines = lines[:4]+head+lines[4:]
 
 out = ANALYSIS/"stats"
 out.mkdir(parents=True,exist_ok=True)
-(out/f"ceiling_{args.model}_{args.dataset}.md").write_text("\n".join(lines)+"\n",encoding="utf-8",newline="\n")
-pd.DataFrame(rows).to_csv(out/f"ceiling_{args.model}_{args.dataset}.csv",index=False,lineterminator="\n")
-print(f"ceiling {args.model} {args.dataset}: {len(wide)} images, gate g1 {verdict}")
+(out/f"{name}.md").write_text("\n".join(lines)+"\n",encoding="utf-8",newline="\n")
+pd.DataFrame(rows).to_csv(out/f"{name}.csv",index=False,lineterminator="\n")
+print(f"{name}: {len(wide)} images, {'layer rule' if args.sweep else 'gate g1'} {verdict}")

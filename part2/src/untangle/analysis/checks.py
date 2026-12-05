@@ -30,7 +30,10 @@ for step in manifest["steps"]:
 lines.append("")
 verdicts = []
 
-for folder in sorted((args.results/"ceiling").glob("*/*")):
+# gemma's layer sweep leaves its chunks in a sweep folder next to the ceiling's own chunks
+ceilings = [(base,f) for base in sorted((args.results/"ceiling").glob("*/*")) for f in [base,base/"sweep"] if any(f.glob("chunk_*.csv"))]
+kv_row = f"cut{config.KV_CHECK_LAYER}_all"
+for base,folder in ceilings:
     table = load_swap(folder)
     answers = table.pivot_table(index="image_id",columns="condition",values="answer",aggfunc="first")
     logprob = table.pivot_table(index="image_id",columns="condition",values="logprob",aggfunc="first")
@@ -41,7 +44,8 @@ for folder in sorted((args.results/"ceiling").glob("*/*")):
     same_d = (answers["D"]==answers["clean"]).mean()
     parsed = table["parsed"].mean()
     nonfinite = int((~np.isfinite(table["logprob"])).sum())
-    lines += [f"## Ceiling {folder.parent.name} {folder.name}: {table['image_id'].nunique()} cluttered images",
+    title = f"{base.parent.name} {base.name}"+(" layer sweep" if folder!=base else "")
+    lines += [f"## Ceiling {title}: {table['image_id'].nunique()} cluttered images",
               f"- largest logit gap A vs plain cluttered (must be 0): {a_gap}",
               f"- largest logit gap D vs plain clean (must be 0): {d_gap}",
               f"- A answers equal plain cluttered answers: {same_a:.2%}",
@@ -52,6 +56,13 @@ for folder in sorted((args.results/"ceiling").glob("*/*")):
               f"- greedy path equals gold agrees with the scorer (plain rows): {(plain['greedy_gold']==plain['exact_match']).mean():.2%}",""]
     verdicts += [("A equals plain cluttered",a_gap==0 and same_a==1),("D equals plain clean",d_gap==0 and same_d==1),
                  ("every answer parsed",parsed==1),("no non finite values",nonfinite==0)]
+    if kv_row in answers.columns:
+        # gemma's later layers reuse the keys and values of earlier ones so clean notes entering them cannot reach the question
+        kv_gap = table.loc[table["condition"]==kv_row,"check_diff"].max()
+        same_kv = (answers[kv_row]==answers["cluttered"]).mean()
+        lines += [f"- largest logit gap {kv_row} vs plain cluttered (must be 0, shared keys and values): {kv_gap}",
+                  f"- {kv_row} answers equal plain cluttered answers: {same_kv:.2%}",""]
+        verdicts += [(f"{kv_row} equals plain cluttered",kv_gap==0 and same_kv==1)]
     lines += ["| version | images | clean % | cluttered % |","|---|---|---|---|"]
     for version,group in table[table["condition"]=="cluttered"].groupby("version",sort=False):
         clean = table[(table["condition"]=="clean")&(table["version"]==version)]
@@ -59,7 +70,7 @@ for folder in sorted((args.results/"ceiling").glob("*/*")):
     lines.append("")
 
     if args.part1 is not None:
-        old = load_swap(args.part1/"swap"/folder.parent.name/folder.name)
+        old = load_swap(args.part1/"swap"/base.parent.name/base.name)
         old = old[old["image_id"].isin(answers.index)]
         old_answers = old.pivot_table(index="image_id",columns="condition",values="answer",aggfunc="first").loc[answers.index]
         old_logprob = old.pivot_table(index="image_id",columns="condition",values="logprob",aggfunc="first").loc[answers.index]
@@ -69,7 +80,8 @@ for folder in sorted((args.results/"ceiling").glob("*/*")):
                   f"- plain clean answers equal part 1: {agree_clean:.2%}",
                   f"- plain cluttered answers equal part 1: {agree_cluttered:.2%}"]
         verdicts += [("plain answers match part 1 on at least 99% of images",min(agree_clean,agree_cluttered)>=0.99)]
-        for layer in config.CEILING_LAYERS:
+        # part 1 has cut rows only where it ran its long swap rows (qwen 4b) and only the ceiling has the untouched rows
+        for layer in [l for l in config.CEILING_LAYERS if f"cut_{l}" in old_logprob.columns and f"cut{l}_U" in logprob.columns]:
             ours = float((logprob[f"cut{layer}_U"]-logprob["A"]).mean())
             theirs = float((old_logprob[f"cut_{layer}"]-old_logprob["A"]).mean())
             largest = float((logprob[f"cut{layer}_U"]-old_logprob[f"cut_{layer}"]).abs().max())

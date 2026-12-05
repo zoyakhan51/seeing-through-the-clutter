@@ -177,6 +177,42 @@ scenes it was tested on.
 | D − A | 49.8 | 49.5 | 48.0 | 51.0 |
 | `cut_16` log-probability gain (nats) | 3.09 | 3.09 | 2.89 | 3.10 |
 
+## 12. Gemma 4 E4B replication (fixed before any Gemma data)
+
+The optional replication of section 6 of the plan. It runs the same code, rules and gates on Gemma 4 E4B (Part 1's
+pinned revision), Objects-VQA, with these differences only. Nothing below changes Qwen's results.
+
+1. **Why Gemma needs its own layer.** Gemma 4 E4B has 42 decoder layers, and layers 24 to 41 do not make their own
+   keys and values: they reuse those of layers 22 and 23. The question reads the picture only through keys and values,
+   so clean notes entering layer 24 or later cannot change the answer. The edit layer must be 23 or earlier.
+2. **Stage 1a, layer sweep (new).** On the 75 validation scenes only, each cluttered picture is answered with clean
+   notes on all 256 image tokens at one layer: 4, 8, 12, 16, 20, 22 and 23 (`cutL_all`). A row with clean notes
+   entering layer 24 (`cut24_all`) is a built-in check: its logits must equal plain cluttered exactly.
+3. **Layer rule.** The edit layer is the latest sweep layer whose `cutL_all` closes at least 90% of D − A (pooled
+   accuracy, validation). The second choice is the next sweep layer after it. If no layer reaches 90%, the layer with
+   the largest share is taken and the second choice is the next layer after it. The rule copies how Qwen's layers
+   were picked: Qwen's `cut16_all` closes 99% and `cut20_all` 62%. Taking the layer with the largest share instead
+   would pick the earliest layer by construction, because clean notes from an early layer reach the question in more
+   layers. The chosen layers are written into `LAYERS` in `src/untangle/config.py` before any later stage runs.
+4. **Gemma's per layer input.** Gemma also feeds every decoder layer a small input built from each token's starting
+   notes, so it still carries the cluttered picture after any edit. No editor changes it: every edit row keeps its
+   cluttered per layer input at every layer. The oracle edit and the ceiling's `cutL_all` and `cutL_U` rows therefore
+   change the notes at one layer only, and gate G1 reads `cutL_all` with the cluttered per layer input, which is the
+   most any per-token editor at that layer can reach. The full ceiling (stage 1) also reports `cutL_all_side`, which
+   adds the clean per layer input from the cut layer on, so the report can say how much clutter that input carries.
+5. **Batches.** The full ceiling keeps Qwen's first batch of 8 rows (clean, cluttered, A, D, `cutL_U`, `cutL_all` at
+   the two chosen layers), so rule 7's exact oracle check still applies. A second batch holds `cutL_all_side` at both
+   layers and `cut24_all`. The sweep uses two batches of 8 and 6 rows.
+6. **Settings.** Stages 2 and 3 are run again on Gemma's validation scenes with the grids of sections 9 and 10, and
+   rule 9.4 chooses Gemma's own settings. They are written into `FROZEN_BY_MODEL` before Gemma's test. The code
+   refuses to run a stage that needs the edit layers or the frozen settings before they are written.
+7. **Reading.** Section 5's table applies as written. The replication supports the main result if its primary test
+   and its required comparison (sections 2 and 3) both hold. Either way it is reported, and differences between the
+   two models are described, not explained after the fact.
+8. **Compute.** Gemma does not fit on one T4, so one copy is split over both GPUs and every stage that runs the model
+   has one worker; stages that only train editors or read saved activations use both GPUs. Runs that pass Kaggle's
+   12-hour limit continue from their results folder (RESUME), and each new session records the activations again.
+
 ## Change log
 
 - 2026-12-03: frozen as above.
@@ -247,3 +283,5 @@ scenes it was tested on.
   is pooled over the tokens of each square type. Probe 2 reads, for each cluttered picture, the mean of h′ − h_c (and
   of h − h_c) over its untouched squares, with Part 1's settings. The editors read are sae, sae_random, lin_a, lin_b,
   plain_sae and mlp. (7) Rule 9.11's plain-answer check (at least 99% equal to Part 1) is applied to the test run.
+- 2026-12-05, before any Gemma data: section 12 added for the optional Gemma 4 E4B replication (layer sweep, layer
+  rule, per layer input, batches). Qwen's rules and results are unchanged.
