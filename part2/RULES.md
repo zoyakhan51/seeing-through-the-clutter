@@ -285,3 +285,6 @@ pinned revision), Objects-VQA, with these differences only. Nothing below change
   plain_sae and mlp. (7) Rule 9.11's plain-answer check (at least 99% equal to Part 1) is applied to the test run.
 - 2026-12-05, before any Gemma data: section 12 added for the optional Gemma 4 E4B replication (layer sweep, layer
   rule, per layer input, batches). Qwen's rules and results are unchanged.
+- 2026-12-07, Gemma stage 1a done (layer sweep, 300 validation pictures, all built-in checks pass, `cut24_all` equal to
+  plain cluttered exactly): shares of D − A at layers 4, 8, 12, 16, 20, 22, 23 were −5.4, −5.4, 64.9, 99.1, 45.9, 35.1
+  and 24.3%. Rule 12.3 picks layer 16 with 20 as the second choice, written into `LAYERS` before any later stage.

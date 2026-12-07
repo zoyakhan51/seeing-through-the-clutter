@@ -6,8 +6,9 @@ DATASET = "objects"
 
 # the edit layer and the second choice of each model
 # qwen's come from part 1 and gemma's from its own layer sweep on validation (stage 1a, RULES section 12)
-# gemma's stay at -1 until the sweep has picked them so no later stage can run on a guessed layer
-LAYERS = {"qwen4b":(16,20),"gemma4e4b":(-1,-1)}
+# gemma's come from its layer sweep on the 75 validation scenes (2026-12-07): layer 16 closes 99.1% of D - A and the
+# next sweep layer is 20 (45.9%), so the layer rule picks 16 with 20 as the second choice
+LAYERS = {"qwen4b":(16,20),"gemma4e4b":(16,20)}
 
 # the edit sits in the residual stream entering this decoder layer and the second choice is kept for the layer pick
 # the cpu tests use a tiny model with fewer layers so they set their own layers through these variables
