@@ -60,9 +60,11 @@ for base,folder in ceilings:
         # gemma's later layers reuse the keys and values of earlier ones so clean notes entering them cannot reach the question
         kv_gap = table.loc[table["condition"]==kv_row,"check_diff"].max()
         same_kv = (answers[kv_row]==answers["cluttered"]).mean()
-        lines += [f"- largest logit gap {kv_row} vs plain cluttered (must be 0, shared keys and values): {kv_gap}",
-                  f"- {kv_row} answers equal plain cluttered answers: {same_kv:.2%}",""]
-        verdicts += [(f"{kv_row} equals plain cluttered",kv_gap==0 and same_kv==1)]
+        # the logit gap is measured against the plain cluttered row of the same batch, which is what rule 12.1 judges
+        # the answers are compared with the plain rows of the first batch, whose size differs, so rounding can tip a near tie
+        lines += [f"- largest logit gap {kv_row} vs plain cluttered in its own batch (must be 0, shared keys and values): {kv_gap}",
+                  f"- {kv_row} answers equal the first batch's plain cluttered answers (reported only, batches of different size): {same_kv:.2%}",""]
+        verdicts += [(f"{kv_row} logits equal plain cluttered",kv_gap==0)]
     lines += ["| version | images | clean % | cluttered % |","|---|---|---|---|"]
     for version,group in table[table["condition"]=="cluttered"].groupby("version",sort=False):
         clean = table[(table["condition"]=="clean")&(table["version"]==version)]

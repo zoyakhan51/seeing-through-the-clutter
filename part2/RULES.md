@@ -288,3 +288,11 @@ pinned revision), Objects-VQA, with these differences only. Nothing below change
 - 2026-12-07, Gemma stage 1a done (layer sweep, 300 validation pictures, all built-in checks pass, `cut24_all` equal to
   plain cluttered exactly): shares of D − A at layers 4, 8, 12, 16, 20, 22, 23 were −5.4, −5.4, 64.9, 99.1, 45.9, 35.1
   and 24.3%. Rule 12.3 picks layer 16 with 20 as the second choice, written into `LAYERS` before any later stage.
+- 2026-12-08, Gemma stage 1 done (full ceiling, 2000 cluttered pictures, 25 of 25 chunks, 8.2 h): A and D equal plain
+  cluttered and plain clean exactly, every answer parsed, no non-finite values, and `cut24_all` logits equal the plain
+  cluttered row of its own batch exactly. The health report's `cut24_all` check also required its answers to equal the
+  plain cluttered answers of the first batch, which is stricter than rule 12.1 (logits only): the two batches differ
+  in size (10 and 5 rows), the log-probabilities of the two rows differ by batch rounding (median 0.0025 nats), and 4
+  of 2000 answers (each one count off on a near tie) differed. The check now judges the same-batch logits as rule 12.1
+  says and reports the cross-batch answer match. No result changes. Gate G1 (`cut16_all` against A on validation):
+  accuracy +36.7 [28.7, 44.3] points, log p +3.25 [2.43, 4.11] nats, pass.
