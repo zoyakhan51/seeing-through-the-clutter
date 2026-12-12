@@ -296,3 +296,17 @@ pinned revision), Objects-VQA, with these differences only. Nothing below change
   of 2000 answers (each one count off on a near tie) differed. The check now judges the same-batch logits as rule 12.1
   says and reports the cross-batch answer match. No result changes. Gate G1 (`cut16_all` against A on validation):
   accuracy +36.7 [28.7, 44.3] points, log p +3.25 [2.43, 4.11] nats, pass.
+- 2026-12-10, Gemma stage 2 done (Kaggle notebookabf1b8ee1c, 1.3 h, every check passes, including the oracle row equal
+  to the stage 1 `cut16_all` row in answers and log p on all 300 cluttered validation pictures): the MLP denoiser
+  against A on validation, accuracy +24.3 [16.7, 31.7] points, log p +2.77 [2.01, 3.59] nats, so gate G2 passes
+  (65.8% of D − A). No editor was quiet, so rule 9.4's fallback chose lin_a k = 1, lin_b rank 16 strength 0.1, and
+  the MLP at its best epoch, 34.
+- 2026-12-12, Gemma stage 3 done (Kaggle notebookd1d8f259c3, 8.2 h, every check passes): as for Qwen, only the two
+  λ₁ = 3e-3 partitioned settings were quiet, and 256 clutter slots had the lower validation leak loss (0.2155, best
+  epoch 50); all 256 clutter slots fire more on cluttered tokens; the plain SAE with the lowest rebuild error is
+  plain8192 (50 epochs). Rule 9.8 chose `sae16_kall_a-0.5`: 75.3% against A 52.3% on validation (+23.0 [16.0, 29.7]
+  points, 62.2% of D − A). These are Qwen's settings except the epochs (partitioned 50, MLP 34). The 2026-12-05
+  readings of k = all apply as written (no random-slot row; the plain SAE switches off its top 256 features at
+  α = −0.5; the linear editors and the MLP have no α). Quiet before the test: the α = −0.5 edit is 1.5 × the α = 0
+  edit, 1.87 against Gemma's validation limit 2.485. Written into `FROZEN_BY_MODEL["gemma4e4b"]` before any Gemma
+  stage 4 code was run or any test data existed.

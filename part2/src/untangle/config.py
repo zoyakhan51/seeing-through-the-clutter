@@ -98,8 +98,17 @@ FROZEN_BY_MODEL["qwen4b"] = {
     "lin_b":{"rank":16,"strength":1e-1},
     "mlp":{"epochs":46},
 }
-# gemma's settings are chosen on its own validation scenes by the same rules (stages 2 and 3) and written here before its test
-FROZEN_BY_MODEL["gemma4e4b"] = None
+# gemma's settings were chosen on its own validation scenes by the same rules (stages 2 and 3) and written here before its test
+FROZEN_BY_MODEL["gemma4e4b"] = {
+    "layer":LAYER,
+    "partitioned":{"name":"part256_0.003","clutter":256,"l1":3e-3,"task":SAE_TASK,"epochs":50},
+    "k":"all",
+    "alpha":-0.5,
+    "plain":{"name":"plain8192","clutter":0,"l1":0.0,"task":8192,"epochs":50,"features":256},
+    "lin_a":{"k":1},
+    "lin_b":{"rank":16,"strength":1e-1},
+    "mlp":{"epochs":34},
+}
 FROZEN = FROZEN_BY_MODEL[MODEL]
 # the test trains every editor again on each fold and the two gpus share these jobs so both take about as long
 CROSSFIT_JOBS = [(fold,family) for family in ["plain","partitioned","cheap"] for fold in range(FOLDS)]
