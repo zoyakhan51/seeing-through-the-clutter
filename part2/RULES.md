@@ -310,3 +310,11 @@ pinned revision), Objects-VQA, with these differences only. Nothing below change
   α = −0.5; the linear editors and the MLP have no α). Quiet before the test: the α = −0.5 edit is 1.5 × the α = 0
   edit, 1.87 against Gemma's validation limit 2.485. Written into `FROZEN_BY_MODEL["gemma4e4b"]` before any Gemma
   stage 4 code was run or any test data existed.
+- 2026-12-20, Gemma stage 4 done (Kaggle notebook5e1c49163e, run once at commit 8332440, 11.05 h; analysis
+  notebook168daf6c11): every check passes, including every fold's SAE quiet on clean tokens (1.95 to 2.09 against
+  2.485) and the oracle equal to the stage 1 `cut16_all` row on all 1,700 pictures. Primary test: the SAE edit closes
+  64.2 [58.2, 70.2]% of the gap, so it succeeds; SAE minus the norm-matched random edit +22.8 [20.0, 25.6] points;
+  SAE minus lin_a +25.5, minus lin_b +22.7 points, so by section 5 sparse clutter slots untangle the clutter (RQ3: yes).
+  The clean check of section 4 fails: the drop is 1.9 [0.2, 3.8] points, so its upper end is not below 2 points. It is
+  reported, as section 4 says, and changes no other reading. The test-stage probe's quiet check failed as expected
+  (4 training scenes per fold); evaluate.py exempts probes from that gate by design.

@@ -50,6 +50,7 @@ leaked into it.
 | Part 1 report | done: `Is the Clutter Tangled In - Part 1 Report (Group 16).pdf` (8 pages, Qwen results) |
 | Gemma 4 E4B replication | done by Zoya (code in this repo since 2026-11-27, results in `results/gemma4e4b_objects_full_results.md.pdf`) |
 | Part 2 (SAE, RQ3) | **started 2026-12-03**: plan v2 approved by the team, rules frozen in `part2/RULES.md`; gates G1 and G2 passed (2026-12-04); SAEs trained and settings frozen on validation (2026-12-05); **final test (stage 4) done 2026-12-05: success, the SAE edit closes 37.0 [33.0, 41.1]% of the gap and beats the random and linear edits (RQ3: yes)**; the write-up (stage 5) is next; code, runs and results in `part2/` (section 10.1) |
+| Part 2 Gemma 4 E4B replication | **done 2026-12-20** by Zoya on her fork (branch `gemma-part2`): same rules (RULES.md section 12), layer 16 chosen by a pre-registered sweep, G1 and G2 pass, Qwen's settings except the epochs; **final test: the SAE edit closes 64.2 [58.2, 70.2]% of the gap (51.4% → 77.0%), beats the random edit by 22.8 points and both linear edits, and ties the MLP (RQ3: yes)**; the clean-picture check fails narrowly (−1.9 [0.2, 3.8] points); reports in `part2/analysis/stats/test_gemma4e4b_objects.md` and `part2/analysis/checks/gemma4e4b_kaggle_test_01.md` |
 
 ## 3. Datasets
 
@@ -443,6 +444,15 @@ Stage 5 (the write-up) and stage 6 (optional runs) come next.
   5-fold cross-fit, 1,700 cluttered pictures) then ran once: every check passes, the SAE edit closes 37.0 [33.0, 41.1]%
   of the gap and beats the random, linear and plain-SAE edits, so RQ3 is answered yes.
 
+- **2026-12-08 to 2026-12-20 (Zoya, fork branch `gemma-part2`):** Part 2 replicated on Gemma 4 E4B. Stage 1a layer
+  sweep picks layer 16 (99% of the gap), stage 1 ceiling: G1 passes (`cut16_all` 98.5% of the gap, `cut24_all` equals
+  A as layers 24 to 41 reuse keys and values). Stage 2: G2 passes (MLP +24.3 points on validation). Stage 3: the same
+  settings as Qwen are chosen (part256_0.003, layer 16, k = all, α = −0.5; 62% of the gap on validation), frozen in
+  commit 8332440. Stage 4, run once (Kaggle notebook5e1c49163e, 11.05 h): every check passes; the SAE edit closes
+  64.2 [58.2, 70.2]% of the gap, +22.8 points over the random edit, level with the MLP (77.0% vs 77.1%); by version
+  text traps 88%, everything 67%, look-alikes 37%. The clean check (drop's range below 2 points) fails: −1.9
+  [0.2, 3.8] points. Kaggle notebooks: sweep 7116db1b36, ceiling 948893db4a (analysis e35548d511), editors
+  abf1b8ee1c (analysis 55ddbe487e), SAE d1d8f259c3 (analysis fe6439681e), test 5e1c49163e (analysis 168daf6c11).
 Commit history of the repo (oldest first): `fbc26a1` datasets, study reports and the study code; `a48b607` probe run
 pinned; `235b679` health report tool; `9f8933b` smoke run pinned; `d7ce899` two-GPU fix and 8B swap rows;
 `bdb8be5` full 4B run pinned; `c5be1c6` full 8B run pinned; `76e26a3` and `a824c75` Gemma 4 support (Zoya);
